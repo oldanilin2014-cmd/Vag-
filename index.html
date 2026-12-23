@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>VAG болячки</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--fg:var(--tg-theme-text-color,#111);--card:var(--tg-theme-secondary-bg-color,#f1f2f4);--mut:var(--tg-theme-hint-color,#777);--btn:var(--tg-theme-button-color,#2481cc);--btnt:var(--tg-theme-button-text-color,#fff)}
+*{box-sizing:border-box}body{margin:0;padding:12px 12px 48px;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+h1{font-size:20px;margin:4px 0 8px}h2{font-size:17px;margin:20px 0 8px}
+.crumb{color:var(--mut);font-size:14px;margin-bottom:10px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--btn);color:var(--btnt)}
+.row{display:block;width:100%;text-align:left;background:var(--card);color:var(--fg);margin:6px 0;padding:14px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.card b{display:block;margin-bottom:4px}.mini{background:none;color:var(--btn);padding:6px 10px 0 0;font-size:14px}
+.sec{background:var(--card);color:var(--btn)}
+input,textarea{width:100%;font:inherit;padding:10px;margin:6px 0;border-radius:10px;border:1px solid var(--mut);background:var(--bg);color:var(--fg)}
+textarea{min-height:90px}
+</style>
+</head>
+<body>
+<div id="app">Загрузка…</div>
+<script>
+"use strict";
+const tg = window.Telegram && window.Telegram.WebApp;
+const cloud = tg && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9') ? tg.CloudStorage : null;
+const P = (p,s)=>({p,s});
+
+function seed(){
+const engines = {
+ e111:{n:'1.2 / 1.4 TSI EA111 (CBZB, CAXA и др.), цепь',items:[
+  P('Растяжение цепи ГРМ, треск при холодном запуске','Диагностика фаз сканером. Замена комплекта цепи с натяжителем. До проверки долго не ездить; не оставлять на передаче без ручника на уклоне.'),
+  P('Зависает клапан турбины, нет тяги, Check Engine','Считать ошибки, проверить привод вестгейта. Ремонт привода или замена турбины.'),
+  P('Уходит антифриз без внешних луж','Опрессовка, проверка интеркулера. Замена интеркулера.'),
+  P('Повреждение поршней: троит, дым, расход масла','Эндоскопия и компрессия. Ремонт мотора. Лить качественное топливо 95+.')]},
+ e211:{n:'1.2 / 1.4 TSI EA211, ремень',items:[
+  P('Течь помпы и термостата','Осмотр, опрессовка. Замена модуля помпы с термостатом.'),
+  P('Расход масла на ранних версиях','Замер расхода, проверка по VIN на бюллетени. Дальше по результату дефектовки.'),
+  P('Привод клапана турбины, провалы наддува','Диагностика сканером, ремонт или замена привода.')]},
+ mpi:{n:'1.6 MPI EA211 (CWVA, CWVB)',items:[
+  P('Повышенный расход масла на части машин','Контроль уровня, замер расхода на 1000 км, компрессия и эндоскоп. Масло с нужным допуском, сокращенный интервал.'),
+  P('Троит, плавают обороты','Свечи, катушки, ошибки по пропускам зажигания.')]},
+ g2:{n:'1.8 / 2.0 TSI EA888 gen2 (CDAB, CCZA и др.)',items:[
+  P('Масложор, залегание колец','Замер расхода, эндоскоп. Раскоксовка дает временный эффект; решение — доработанные поршни и кольца.'),
+  P('Растяжение цепи ГРМ','Проверка фаз сканером, замена комплекта цепи.'),
+  P('Грохот и лампа давления масла после запуска','Проверить клапан масляной магистрали под фильтром и давление масла.')]},
+ g3:{n:'1.8 / 2.0 TSI EA888 gen3',items:[
+  P('Течь помпы и термостата','Опрессовка, замена модуля.'),
+  P('Растяжение цепи на больших пробегах','Проверка фаз, замена цепи.')]},
+ tdi4:{n:'1.6 / 2.0 TDI (EA189, EA288)',items:[
+  P('Забит сажевый фильтр, аварийный режим','Ошибки и уровень сажи сканером, регенерация, поиск причины. Масло с допуском 507 00.'),
+  P('Клапан EGR: нет тяги, ошибки','Диагностика, чистка или замена.'),
+  P('Ремень ГРМ и помпа','Замена по регламенту комплектом.')]},
+ tdi6:{n:'3.0 TDI V6 EA897',items:[
+  P('Течь уплотнений в развале блока','Осмотр, замена уплотнений.'),
+  P('Шум цепей на больших пробегах','Прослушивание на холодную, проверка фаз, замена цепей.'),
+  P('EGR и сажевый фильтр','Диагностика сканером.')]},
+ v6:{n:'3.0 TFSI V6 (компрессор / турбо)',items:[
+  P('Течи и помпа, уходит антифриз','Опрессовка, замена неисправного узла.'),
+  P('Расход масла, шум при запуске','Замер расхода, диагностика фаз.')]}
+};
+const boxes = {
+ mt:{n:'МКПП 5/6 ст.',items:[P('Пробуксовка или рывки сцепления','Проверка, замена комплекта сцепления.'),P('Стук и вибрация двухмассового маховика','Диагностика, замена маховика.')]},
+ dq200:{n:'DSG-7 DQ200 (0AM/0CW), сухая',items:[P('Рывки и вибрация при трогании','Диагностика, адаптация; при износе замена сцепления.'),P('Аварийный режим, нет части передач','Считать ошибки. Ремонт или замена мехатроника.')]},
+ dq250:{n:'DSG-6 DQ250 (02E), мокрая',items:[P('Толчки при переключении','Масло и фильтр, адаптация, диагностика мехатроника.'),P('Износ без обслуживания','Масло и фильтр примерно каждые 60 000 км.')]},
+ dq381:{n:'DSG-7 DQ381 / DQ500, мокрая',items:[P('Толчки, ошибки','Диагностика, проверка ПО и регламента масла по VIN.')]},
+ dl501:{n:'S tronic DL501 (0B5)',items:[P('Ошибка по температуре сцепления, рывки','Диагностика, масло и фильтр, ремонт мехатроника или сцеплений.'),P('Антифриз в разъеме мехатроника','Проверить клапан и теплообменник, не откладывать.')]},
+ at:{n:'Aisin 6 ст. (09G)',items:[P('Толчки, перегрев','Замена масла, диагностика гидроблока.')]},
+ at8:{n:'АКПП 8 ст.',items:[P('Толчки при переключении','Ошибки, адаптация, масло по состоянию.')]},
+ cvt:{n:'Мультитроник (вариатор)',items:[P('Рывки, пробуксовка','Диагностика, масло, цепь и блок управления.')]}
+};
+const m = (n,e,g,c)=>({n, e:e.split(' '), g:g.split(' '), items:c||[]});
+const front = [P('Стук спереди на мелких кочках','Стойки и втулки стабилизатора, опоры, рычаги.')];
+const audi = [P('Стук и увод, изношены сайлентблоки многорычажки','Осмотр на подъемнике, замена рычагов, сход-развал.')];
+const air = [P('Пневмоподвеска: машина проседает','Поиск утечки, баллоны, компрессор, клапаны.')];
+const brands = [
+ {n:'Volkswagen',models:[
+  m('Polo седан / хэтч 6R (2011–2020)','mpi e111 e211','mt dq200 at',front),
+  m('Golf 6 (до 2012)','e111 g2 tdi4','mt dq200 dq250',front),
+  m('Golf 7 (2012–2020)','e211 g3 tdi4','mt dq200 dq250 dq381',front),
+  m('Jetta 6 (2011–2018)','e111 e211 mpi g2 g3','mt dq200 dq250 at',front),
+  m('Passat B7 (2011–2014)','e111 g2 tdi4','mt dq200 dq250',front),
+  m('Passat B8 (2015+)','e211 g3 tdi4','dq200 dq250 dq381',front),
+  m('Tiguan 1 (до 2016)','e111 g2 tdi4','mt at dq200 dq381',front),
+  m('Tiguan 2 (2016+)','e211 g3 tdi4','mt dq200 dq250 dq381 at8',front),
+  m('Touareg NF (2010–2018)','tdi6 v6','at8',air)]},
+ {n:'Škoda',models:[
+  m('Fabia 2 / 3','e111 e211 mpi','mt dq200',front),
+  m('Rapid (2012+)','e111 e211 mpi tdi4','mt dq200 at',front),
+  m('Octavia A5 (до 2013)','e111 g2 tdi4','mt dq200 dq250 at',front),
+  m('Octavia A7 (2013–2020)','e211 mpi g3 tdi4','mt dq200 dq250 at',front),
+  m('Superb 2 (до 2015)','e111 g2 tdi4','mt dq200 dq250',front),
+  m('Superb 3 (2015+)','e211 g3 tdi4','mt dq200 dq250 dq381',front),
+  m('Yeti','e111 e211 g2 tdi4','mt at dq200 dq250',front),
+  m('Kodiaq / Karoq','e211 g3 tdi4','mt dq200 dq250 dq381 at8',front)]},
+ {n:'Audi',models:[
+  m('A3 8P / 8V','e111 e211 g2 g3 tdi4','mt dq200 dq250 dq381',front),
+  m('A4 B8 (2011–2015)','g2 tdi4','mt cvt dl501 at8',audi),
+  m('A4 B9 (2016+)','e211 g3 tdi4','dl501 at8',audi),
+  m('A6 C7 (2011–2018)','g2 g3 v6 tdi4 tdi6','mt cvt dl501 at8',audi.concat(air)),
+  m('Q3 8U (2011–2018)','e211 g2 g3 tdi4','mt dq200 dq250 dq381',front),
+  m('Q5 8R (2011–2016)','g2 g3 v6 tdi4 tdi6','mt dl501 at8',audi),
+  m('Q7 4L / 4M','v6 tdi6','at8',air)]}
+];
+return {t:0, brands, engines, boxes};
+}
+
+let db, path = {}, editing = null;
+const KEY='vagdb', CH=3500;
+const valid = d => d && Array.isArray(d.brands) && d.engines && d.boxes;
+const call = (f,...a)=>new Promise((ok,no)=>cloud[f](...a,(e,r)=>e?no(e):ok(r)));
+function local(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+async function cloudLoad(){
+  if(!cloud) return null;
+  try{
+    const n = +await call('getItem','n'); if(!n) return null;
+    const keys = Array.from({length:n},(_,i)=>'c'+i);
+    const v = await call('getItems',keys);
+    return JSON.parse(keys.map(k=>v[k]).join(''));
+  }catch(e){return null}
+}
+let queue = Promise.resolve();
+function save(){
+  db.t = Date.now();
+  const s = JSON.stringify(db);
+  try{localStorage.setItem(KEY,s)}catch(e){}
+  if(cloud) queue = queue.then(async()=>{
+    const n = Math.ceil(s.length/CH);
+    for(let i=0;i<n;i++) await call('setItem','c'+i,s.slice(i*CH,(i+1)*CH));
+    await call('setItem','n',String(n));
+  }).catch(()=>alert('Не удалось сохранить в облако Telegram. Сделайте резервную копию.'));
+}
+
+const app = document.getElementById('app');
+function el(tag,text,cls,on){const x=document.createElement(tag); if(text!=null)x.textContent=text; if(cls)x.className=cls; if(on)x.onclick=on; return x}
+const add=(...x)=>app.append(...x);
+const ask=(q,f)=>{ if(tg && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) tg.showConfirm(q,ok=>ok&&f()); else if(confirm(q)) f(); };
+const go=p=>{path=p; editing=null; render(); scrollTo(0,0)};
+const newId=()=>'u'+Date.now().toString(36);
+
+function form(fields, done){
+  app.textContent='';
+  const inputs = fields.map(f=>{const i=el(f.big?'textarea':'input'); i.placeholder=f.label; i.value=f.value||''; add(el('div',f.label,'crumb'),i); return i});
+  add(el('button','Сохранить',null,()=>{const v=inputs.map(i=>i.value.trim()); if(!v[0]) return inputs[0].focus(); done(v); save(); render()}),
+      document.createTextNode(' '), el('button','Отмена','sec',render));
+}
+function problems(title, list){
+  add(el('h2',title));
+  list.forEach((it,i)=>{
+    const c=el('div',null,'card'); c.append(el('b',it.p), el('div',it.s));
+    c.append(el('button','Изменить','mini',()=>form([{label:'Болячка',value:it.p},{label:'Решение / заметки',value:it.s,big:1}],v=>{list[i]=P(v[0],v[1])})),
+             el('button','Удалить','mini',()=>ask('Удалить запись?',()=>{list.splice(i,1); save(); render()})));
+    add(c);
+  });
+  add(el('button','+ Добавить болячку','sec',()=>form([{label:'Болячка'},{label:'Решение / заметки',big:1}],v=>list.push(P(v[0],v[1])))));
+}
+function choose(title, kind, model, key){
+  const all = db[kind];
+  add(el('h2',title));
+  model[key].forEach(id=>all[id] && add(el('button',all[id].n,'row',()=>go({...path,[key]:id}))));
+  add(el('button','+ Свой вариант','sec',()=>form([{label:'Название и код'}],v=>{const id=newId(); all[id]={n:v[0],items:[]}; model[key].push(id)})));
+}
+function render(){
+  app.textContent='';
+  const b = db.brands[path.b], md = b && b.models[path.m];
+  if(path.b!=null) add(el('button','← Назад','sec',()=>{const p={...path}; if(p.g)delete p.g; else if(p.e)delete p.e; else if(p.m!=null)delete p.m; else delete p.b; go(p)}));
+  if(!b){
+    add(el('h1','Выберите марку'));
+    db.brands.forEach((x,i)=>add(el('button',x.n,'row',()=>go({b:i}))));
+    add(el('button','+ Марка','sec',()=>form([{label:'Название марки'}],v=>db.brands.push({n:v[0],models:[]}))));
+    add(el('h2','Резервная копия'), el('button','Сохранить / восстановить','sec',backup));
+  } else if(!md){
+    add(el('h1',b.n));
+    b.models.forEach((x,i)=>add(el('button',x.n,'row',()=>go({b:path.b,m:i}))));
+    add(el('button','+ Модель','sec',()=>form([{label:'Модель, кузов, годы'}],v=>b.models.push({n:v[0],e:[],g:[],items:[]}))));
+  } else if(!path.e){
+    add(el('h1',b.n+' '+md.n)); choose('Двигатель','engines',md,'e');
+  } else if(!path.g){
+    add(el('h1',b.n+' '+md.n), el('div',db.engines[path.e].n,'crumb')); choose('Коробка','boxes',md,'g');
+  } else {
+    const en=db.engines[path.e], bx=db.boxes[path.g];
+    add(el('h1',b.n+' '+md.n), el('div',en.n+' • '+bx.n,'crumb'), el('div','Это подсказки, не диагноз. Точную комплектацию проверяйте по VIN.','crumb'));
+    problems('Двигатель',en.items); problems('Коробка',bx.items); problems('Ходовая и прочее по модели',md.items);
+  }
+}
+function backup(){
+  app.textContent='';
+  const t=el('textarea'); t.value=JSON.stringify(db); t.style.minHeight='220px';
+  add(el('h1','Резервная копия'), el('div','Скопируйте весь текст и сохраните в «Избранное». Чтобы восстановить, вставьте его сюда и нажмите «Восстановить».','crumb'), t,
+    el('button','Выделить всё',null,()=>t.select()), document.createTextNode(' '),
+    el('button','Восстановить','sec',()=>{let d; try{d=JSON.parse(t.value)}catch(e){} if(!valid(d)) return alert('Это не резервная копия'); ask('Заменить все данные?',()=>{db=d; save(); go({})})}),
+    document.createTextNode(' '), el('button','Назад','sec',render));
+}
+(async()=>{
+  if(tg){tg.ready(); tg.expand()}
+  const found=[local(), await cloudLoad()].filter(valid).sort((a,b)=>b.t-a.t);
+  db = found[0] || seed();
+  // общие списки подвески не должны быть одним массивом на несколько моделей
+  db = JSON.parse(JSON.stringify(db));
+  render();
+})();
+</script>
+</body>
+</html>
