@@ -40,6 +40,7 @@ summary::-webkit-details-marker{display:none}
 <div id="app">Загрузка…</div>
 <script>
 "use strict";
+window.onerror=(m,u,l)=>{document.getElementById("app").textContent="Ошибка: "+m+" (строка "+l+"). Пришлите скриншот."};
 const tg = window.Telegram && window.Telegram.WebApp;
 const has = v => tg && tg.isVersionAtLeast && tg.isVersionAtLeast(v);
 const cloud = has('6.9') ? tg.CloudStorage : null;
@@ -176,9 +177,11 @@ function backup(){
 }
 (async()=>{
   if(tg){tg.ready(); tg.expand(); if(has('6.1')){tg.setHeaderColor('#0d1117'); tg.setBackgroundColor('#0d1117')}}
-  const found=[local(), await cloudLoad()].filter(valid).sort((a,b)=>b.t-a.t);
-  db = found[0] ? merge(found[0]) : seed();
-  render();
+  const loc=local();
+  db = valid(loc) ? merge(loc) : seed();
+  render();                       // сначала показываем, облако догружаем потом
+  const start=db.t, remote=await cloudLoad();
+  if(valid(remote) && db.t===start && remote.t>start){ db=merge(remote); if(path.b==null) render(); }
 })();
 </script>
 </body>
