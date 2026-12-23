@@ -39,6 +39,7 @@ summary::-webkit-details-marker{display:none}
 <body>
 <div id="app">Загрузка…</div>
 <script>
+(function(){
 "use strict";
 window.onerror=(m,u,l)=>{document.getElementById("app").textContent="Ошибка: "+m+" (строка "+l+"). Пришлите скриншот."};
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -99,7 +100,7 @@ const ask=(q,f)=>{ if(has('6.2')) tg.showConfirm(q,ok=>ok&&f()); else if(confirm
 const newId=()=>'u'+Date.now().toString(36);
 const go=p=>{path=p; query=''; render(); scrollTo(0,0)};
 function back(){const p={...path}; if(p.g)delete p.g; else if(p.e)delete p.e; else if(p.m!=null)delete p.m; else delete p.b; go(p)}
-function head(title,sub){
+function pageTitle(title,sub){
   const h=el('header'), t=el('div'); if(path.b!=null) h.append(el('button','‹','back',back));
   t.append(el('h1',title), el('div',sub,'sub')); h.append(t); add(h);
 }
@@ -144,24 +145,24 @@ function render(){
   app.textContent='';
   const b=db.brands[path.b], md=b && b.models[path.m], cls='b'+(path.b||0)%3;
   if(!b){
-    head('VAG+','Помощник мастера-приемщика');
+    pageTitle('VAG+','Помощник мастера-приемщика');
     add(el('h2','Выберите марку'));
     db.brands.forEach((x,i)=>add(tile(x.n,x.n[0],()=>go({b:i}),'b'+i%3)));
     add(el('button','+ Марка','add',()=>form([{label:'Название марки'}],v=>db.brands.push({n:v[0],models:[]}))));
     add(el('h2','Данные'), el('button','💾 Резервная копия','add',backup));
   } else if(!md){
-    head(b.n,'Выберите модель');
+    pageTitle(b.n,'Выберите модель');
     const s=el('input'); s.placeholder='🔍 Найти модель'; const box=el('div',null,cls); add(s,box);
     const draw=()=>{box.textContent=''; const q=s.value.toLowerCase(); b.models.forEach((x,i)=>{ if(x.n.toLowerCase().includes(q)) box.append(tile(x.n,'🚗',()=>go({b:path.b,m:i}))) })};
     s.oninput=draw; draw();
     add(el('button','+ Модель','add',()=>form([{label:'Модель, кузов, годы'}],v=>b.models.push({n:v[0],e:[],g:[],items:[]}))));
   } else if(!path.e){
-    head(b.n+' '+md.n,'Какой двигатель?'); choose('Двигатели','engines',md,'e','⚙️');
+    pageTitle(b.n+' '+md.n,'Какой двигатель?'); choose('Двигатели','engines',md,'e','⚙️');
   } else if(!path.g){
-    head(b.n+' '+md.n,db.engines[path.e].n); choose('Коробки','boxes',md,'g','🕹');
+    pageTitle(b.n+' '+md.n,db.engines[path.e].n); choose('Коробки','boxes',md,'g','🕹');
   } else {
     const en=db.engines[path.e], bx=db.boxes[path.g];
-    head(b.n+' '+md.n, en.n+' • '+bx.n);
+    pageTitle(b.n+' '+md.n, en.n+' • '+bx.n);
     add(el('div','Это подсказки, а не диагноз. Комплектацию проверяйте по VIN, клиенту не называйте причину до диагностики.','note'));
     sections([['⚙️ Двигатель',en.items],['🕹 Коробка',bx.items],['🚗 Ходовая, тормоза, электрика',md.items]]);
   }
@@ -182,6 +183,7 @@ function backup(){
   render();                       // сначала показываем, облако догружаем потом
   const start=db.t, remote=await cloudLoad();
   if(valid(remote) && db.t===start && remote.t>start){ db=merge(remote); if(path.b==null) render(); }
+})();
 })();
 </script>
 </body>
